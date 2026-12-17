@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>World of Roguecraft</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="theme-color" content="#1a120a">
+</head>
+<body>
+<div id="app">
+
+  <!-- Hauptmenü (Einträge werden von ui-menu.js aufgebaut) -->
+  <section id="screen-menu" class="screen active">
+    <div class="logo-small">W O R L D &nbsp; O F</div>
+<pre class="logo">╦═╗╔═╗╔═╗╦ ╦╔═╗╔═╗╦═╗╔═╗╔═╗╔╦╗
+╠╦╝║ ║║ ╦║ ║║╣ ║  ╠╦╝╠═╣╠╣  ║
+╩╚═╚═╝╚═╝╚═╝╚═╝╚═╝╩╚═╩ ╩╚   ╩ </pre>
+    <ul class="menu" id="main-menu"></ul>
+    <p class="small center keyhelp" id="menu-help"></p>
+  </section>
+
+  <!-- Klassenauswahl (Texte setzt i18n.js) -->
+  <section id="screen-class" class="screen">
+    <h2 class="screen-title" id="txt-class-title"></h2>
+    <!-- Geführte Auswahl in vier Schritten: Klasse → Volk → Schwierigkeit → Bereit (Inhalte zeichnet ui-menu.js) -->
+    <div class="wiz-steps" id="wiz-steps"></div>
+    <div class="wiz-grid" id="wiz-grid"></div>
+    <div class="wiz-detail frame" id="wiz-detail"></div>
+    <div class="wiz-nav" id="wiz-nav"></div>
+  </section>
+
+  <!-- Spiel -->
+  <section id="screen-game" class="screen">
+    <div class="game-layout">
+      <!-- Links: Einheitenfenster (Spieler, Ziel, Begleiter) und darunter das Ereignislog -->
+      <aside class="game-side game-left" id="game-left">
+        <div class="frame unitframe" id="player-frame"></div>
+        <div class="frame unitframe" id="target-frame"></div>
+        <div class="frame unitframe" id="pet-frame"></div>
+        <div class="frame log-frame" id="log-frame">
+          <div class="log" id="log"></div>
+        </div>
+      </aside>
+      <div class="game-main">
+        <div class="topbar" id="topbar"></div>
+        <div class="map-wrap frame">
+          <canvas id="map"></canvas>
+          <!-- Kurzmeldungen über der Karte: für Bildschirmleser als Statusmeldungen (aria-live) -->
+          <div id="map-banner" class="map-banner" role="status" aria-live="polite"></div>
+          <div id="map-msg" class="map-msg" role="status" aria-live="polite"></div>
+          <div id="map-loot" class="map-loot" role="status" aria-live="polite"></div>
+          <div id="map-achv" class="map-achv" role="status" aria-live="polite"></div>
+          <div id="map-quest" class="map-qbanner" role="status" aria-live="polite"></div>
+          <div id="map-toast" class="map-achv map-talent" role="status" aria-live="polite"></div>
+          <div id="map-tip" class="map-tip hidden"></div>
+          <!-- Steuerkreuz für Touch-Geräte (nur mit Touchscreen sichtbar) -->
+          <div id="dpad" class="dpad">
+            <button data-move="-1,-1">↖</button><button data-move="0,-1">↑</button><button data-move="1,-1">↗</button>
+            <button data-move="-1,0">←</button><button data-move="0,0">·</button><button data-move="1,0">→</button>
+            <button data-move="-1,1">↙</button><button data-move="0,1">↓</button><button data-move="1,1">↘</button>
+          </div>
+        </div>
+        <div class="actionbar" id="actionbar"></div>
+      </div>
+      <!-- Rechts: Minikarte mit Stärkungen/Schwächungen, darunter Hinweise, „In Sicht“ und „Diese Ebene“ (#loot-frame: alter Name).
+           In schmalen Fenstern verschiebt layoutPanels() alles in eine Seitenleiste. -->
+      <aside class="game-side game-right" id="game-right">
+        <div class="frame minimap-frame" id="minimap-frame"><canvas id="minimap"></canvas></div>
+        <div class="frame buff-frame" id="buff-frame"></div>
+        <div class="frame loot-frame" id="loot-frame">
+          <div class="log-hints" id="hint-frame"></div>
+          <div class="sight-list" id="sight-list"></div>
+          <div class="floor-info" id="floor-info"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <div id="overlay" class="overlay hidden"><div class="overlay-box frame" id="overlay-box" role="dialog" aria-modal="true"></div></div>
+  <div id="tooltip" class="tooltip hidden"></div>
+  <div id="tooltip2" class="tooltip tooltip-cmp hidden"></div>
+  <div id="maptip" class="tooltip hidden"></div>
+  <!-- Fensterhinweis des Tutorials: wird über das jeweilige Fenster (bzw. die Heldenauswahl) gesetzt -->
+  <div id="win-tip" class="win-tip hidden"></div>
+</div>
+
+<script src="js/util.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/lang-en.js"></script>
+<script src="js/data.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/dungeon.js"></script>
+<script src="js/game.js"></script>
+<script src="js/items.js"></script>
+<script src="js/migrate.js"></script>
+<script src="js/services.js"></script>
+<script src="js/codex.js"></script>
+<script src="js/events.js"></script>
+<script src="js/rooms.js"></script>
+<script src="js/zones.js"></script>
+<script src="js/modes.js"></script>
+<script src="js/specs.js"></script>
+<script src="js/schools.js"></script>
+<script src="js/pacts.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/meta.js"></script>
+<script src="js/quests.js"></script>
+<script src="js/history.js"></script>
+<script src="js/save.js"></script>
+<script src="js/explore.js"></script>
+<script src="js/tutorial.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/render.js"></script>
+<script src="js/abilitytext.js"></script>
+<script src="js/gamepad.js"></script>
+<script src="js/ui-menu.js"></script>
+<script src="js/ui-core.js"></script>
+<script src="js/ui-guide.js"></script>
+<script src="js/ui-settings.js"></script>
+<script src="js/ui-hall.js"></script>
+<script src="js/ui-character.js"></script>
+<script src="js/ui-shop.js"></script>
+<script src="js/ui-codex.js"></script>
+<script src="js/ui-services.js"></script>
+<script src="js/ui-dialogs.js"></script>
+<script src="js/input.js"></script>
+</body>
+</html>
