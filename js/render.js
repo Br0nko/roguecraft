@@ -24,15 +24,36 @@ function sizeCanvas() {
   if (RUN) RUN.dirty = true;
 }
 
-// Karte so groß wie möglich in ihren Rahmen einpassen (Seitenverhältnis bleibt)
+// Karte so groß wie möglich in ihren Rahmen einpassen (Seitenverhältnis bleibt).
+// Handy-Größe (PHONE_MQ): passt die ganze Karte nur winzig hinein, bleibt sie lesbar groß und eine Kamera folgt dem Helden
+// (followCam). Sichtbar bleiben mindestens CAM_COLS × CAM_ROWS Felder – mehr als der Sichtradius. Am PC greift das nicht.
+const PHONE_MQ = window.matchMedia ? matchMedia('(max-width: 700px), (max-height: 500px)') : { matches: false };
+const CAM_FIT = 0.85, CAM_COLS = 25, CAM_ROWS = 17;
 function fitMap() {
   const wrap = R.cvs && R.cvs.parentElement;
   if (!wrap || !wrap.clientWidth || !wrap.clientHeight) return;
   const w = wrap.clientWidth - 8, h = wrap.clientHeight - 8;
-  const fit = Math.max(0.3, Math.min(w / (MAP_W * CELL_W), h / (MAP_H * CELL_H)));
-  if (Math.abs(fit - R.fit) < 0.005) return;
-  R.fit = fit;
-  sizeCanvas();
+  const whole = Math.max(0.3, Math.min(w / (MAP_W * CELL_W), h / (MAP_H * CELL_H)));
+  const cam = PHONE_MQ.matches ? Math.min(CAM_FIT, w / (CAM_COLS * CELL_W), h / (CAM_ROWS * CELL_H)) : 0;
+  const fit = Math.max(whole, cam);
+  R.cam = fit > whole + 0.005;
+  wrap.classList.toggle('cam', R.cam);
+  R.camKey = null;
+  if (!R.cam) R.cvs.style.transform = '';
+  if (Math.abs(fit - R.fit) >= 0.005) { R.fit = fit; sizeCanvas(); }
+  followCam();
+}
+
+// Kamera (nur Handy): Karte so verschieben, dass der Held möglichst in der Mitte steht – an den Rändern bleibt sie bündig
+function followCam() {
+  if (!R.cam || !RUN) return;
+  const p = RUN.player, wrap = R.cvs.parentElement, key = `${p.x},${p.y},${R.fit},${wrap.clientWidth},${wrap.clientHeight}`;
+  if (key === R.camKey) return;
+  R.camKey = key;
+  const cw = MAP_W * CELL_W * R.fit, ch = MAP_H * CELL_H * R.fit, W = wrap.clientWidth - 8, H = wrap.clientHeight - 8;
+  const axis = (pos, cell, size, view) => size <= view ? (view - size) / 2 : clamp(view / 2 - (pos + 0.5) * cell, view - size, 0);
+  const tx = axis(p.x, CELL_W * R.fit, cw, W), ty = axis(p.y, CELL_H * R.fit, ch, H);
+  R.cvs.style.transform = `translate(${Math.round(tx)}px, ${Math.round(ty)}px)`;
 }
 
 function setMapFont(mode) {
@@ -200,6 +221,7 @@ function fillCell(c, x, y, color, alpha) {
 function frame(now) {
   requestAnimationFrame(frame);
   if (!RUN || G.screen !== 'game') return;
+  followCam();
   const c = R.ctx, r = RUN;
   // Ruhebild: nichts verändert und nichts pulsiert (Ziel, Ring, angekündigte Angriffe, Blitze, Schwebetexte) – das letzte Bild
   // bleibt stehen, statt 60-mal pro Sekunde dasselbe zu zeichnen (spart Akku)

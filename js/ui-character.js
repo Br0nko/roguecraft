@@ -575,11 +575,12 @@ function gearTab(p, redraw, keep = null) {
     if (!sel) { sel = defaultSel(); redraw(); return focusSelected(); }   // erste Pfeiltaste: Auswahl beginnt
     const nStat = statKeys().length;
     if (sel.area === 'bag') {
-      if (dx < 0 && sel.i % 4 === 0) sel = { area: 'stat', i: Math.min(nStat - 1, Math.floor(sel.i / 4)) };
-      else sel.i = clamp(sel.i + dx + dy * 4, 0, count() - 1);
+      const cols = bagCols(p);
+      if (dx < 0 && sel.i % cols === 0) sel = { area: 'stat', i: Math.min(nStat - 1, Math.floor(sel.i / cols)) };
+      else sel.i = clamp(sel.i + dx + dy * cols, 0, count() - 1);
     } else if (sel.area === 'stat') {
       if (dx < 0) sel = { area: 'eq', i: Math.min(eqCount() - 1, sel.i) };
-      else if (dx > 0 && count()) sel = { area: 'bag', i: Math.min(sel.i * 4, count() - 1) };
+      else if (dx > 0 && count()) sel = { area: 'bag', i: Math.min(sel.i * bagCols(p), count() - 1) };
       else sel.i = clamp(sel.i + dy, 0, nStat - 1);
     } else if (sel.area === 'comp') {
       if (dx > 0) sel = { area: 'eq', i: Math.min(eqCount() - 1, sel.i) };
@@ -641,7 +642,7 @@ function gearTab(p, redraw, keep = null) {
       `<div class="inv-col"><div class="inv-h">${T('Angelegt')} <small class="muted" data-tip="${esc(T('Durchschnittliche Gegenstandsstufe der angelegten Ausrüstung'))}">${T`Ø Stufe ${avgIlvl(p)}`}</small></div>${eq}</div>` +
       `<div class="inv-col stats-col">${statsPanelHtml(p, statKey)}</div>` +
       `<div class="inv-col"><div class="inv-h">${T`Taschen ${bagUsed(p)}/${p.bagSize}`} · <span class="gold">${T`${p.gold} Gold`}</span></div>` +
-      `<div class="bag" data-tip-anchor>${bagCellsHtml(p, inBag() ? sel.i : -1)}</div>` +
+      bagGridHtml(p, inBag() ? sel.i : -1) +
       // Tränke brauchen keinen Taschenplatz – ihr Bestand steht unter den Taschen
       `<p class="small muted inv-potions">${T('Tränke:')} <span style="color:${ITEMS.heal.color}">${T`Heil ${p.potions.heal || 0}/${potionMax()}`}</span>` +
       `${p.cls.res.kind === 'mana' ? ` · <span style="color:${ITEMS.mana.color}">${T`Mana ${p.potions.mana || 0}/${potionMax()}`}</span>` : ''}</p>` + '</div></div>';
@@ -864,7 +865,7 @@ function bagCellsHtml(p, sel) {
     }
     const it = c.item;
     return `<div class="cell ${sel === i ? 'sel' : ''}" data-act="bag${i}" data-cx="${cxKeyOfCell(c)}" ${tip} style="--rc:${RARITIES[it.rarity].color}">` +
-      `${itemIcon(it)}${isUpgrade(it) ? '<i class="up">▲</i>' : ''}` +
+      `${itemIcon(it)}${upMark(it)}` +
       `${compUpgrade(it) ? `<i class="compup" style="color:${activeComp().color}" data-tip="${esc(T('Besser für Euren Gefährten'))}">▲</i>` : ''}` +
       `${Settings.colorblind ? `<i class="rl">${esc(RARITIES[it.rarity].name[0])}</i>` : ''}</div>`;
   }).join('');
@@ -876,7 +877,10 @@ const cellName = c => (c.item ? c.item.name : stackName(c.stack));
 const cellColor = c => (c.item ? RARITIES[c.item.rarity].color : stackColor(c.stack));
 
 // Bewegung in einem 4-spaltigen Raster
-const gridMove = (i, dx, dy, len) => clamp(i + dx + dy * 4, 0, Math.max(0, len - 1));
+// Spalten des Taschenrasters: 4, bei mehr als 20 Plätzen breiter – so bleibt es bei höchstens 5 Reihen (passt auch bei 125% auf 720p)
+const bagCols = p => Math.max(4, Math.ceil(p.bagSize / 5));
+const bagGridHtml = (p, sel) => `<div class="bag" data-tip-anchor style="--bag-cols:${bagCols(p)}">${bagCellsHtml(p, sel)}</div>`;
+const gridMove = (i, dx, dy, len, cols = 4) => clamp(i + dx + dy * cols, 0, Math.max(0, len - 1));
 
 // ---------------------------------------------------------------- Volle Taschen: Tauschen
 
@@ -900,7 +904,7 @@ function openSwap(floorItem) {
     OV.html = `<h2>${T('Eure Taschen sind voll')}</h2>` +
       '<div class="inv set-body swap-body">' +
       `<div class="inv-col"><div class="inv-h">${T('Gefunden')}</div><div class="inv-detail">${itemTooltip(floorItem.item)}</div></div>` +
-      `<div class="inv-col"><div class="inv-h">${T`Taschen ${bagUsed(p)}/${p.bagSize}`}</div><div class="bag" data-tip-anchor>${bagCellsHtml(p, sel)}</div>` +
+      `<div class="inv-col"><div class="inv-h">${T`Taschen ${bagUsed(p)}/${p.bagSize}`}</div>${bagGridHtml(p, sel)}` +
       `<div class="inv-sel">${old ? `${T('Zerstören:')} <span style="color:${cellColor(old)}">[${esc(cellName(old))}]</span>` : T('Wählt einen Platz zum Austauschen.')}</div></div></div>` +
       `<div class="ov-btns">${old ? `<button class="btn primary" data-act="swap">${T('Austauschen')} <kbd>Enter</kbd></button>` : ''}` +
       `<button class="btn" data-act="leave">${T('Liegen lassen')} <kbd>Esc</kbd></button></div>` +
@@ -913,7 +917,7 @@ function openSwap(floorItem) {
     if (c === 'Escape') return leave();
     if (c === 'Enter') { e.preventDefault(); return swap(); }
     const d = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] }[c];
-    if (d) { e.preventDefault(); sel = sel < 0 ? 0 : gridMove(sel, d[0], d[1], p.bag.length); draw(); }
+    if (d) { e.preventDefault(); sel = sel < 0 ? 0 : gridMove(sel, d[0], d[1], p.bag.length, bagCols(p)); draw(); }
   }, { swap, leave, dbl: a => { if (a.startsWith('bag')) { sel = Number(a.slice(3)); swap(); } },
     '*': a => { if (a.startsWith('bag')) { sel = Number(a.slice(3)); draw(); } } }, leave, { reopen: () => openSwap(floorItem), noSpace: true });   // Rückkehr aus dem Kompendium (K) // öffnet sich von selbst – die Leertaste (Warten) darf nichts zerstören
   draw();

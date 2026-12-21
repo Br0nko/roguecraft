@@ -399,7 +399,7 @@ kbd {
   font: bold 20px var(--mono); border: 2px solid; border-radius: 3px;
   background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--rc) 18%, #0b0805) 0%, #000 75%);
 }
-.bag { display: grid; grid-template-columns: repeat(4, 48px); gap: 6px; margin-bottom: 10px; }
+.bag { display: grid; grid-template-columns: repeat(var(--bag-cols, 4), 48px); gap: 6px; margin-bottom: 10px; }
 .cell {
   position: relative; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center;
   font: bold 20px var(--mono); color: var(--rc); cursor: pointer;
@@ -408,7 +408,12 @@ kbd {
 }
 .cell.empty { border-color: var(--line); background: rgba(0, 0, 0, .35); cursor: default; box-shadow: none; }
 .cell.sel { outline: 2px solid var(--gold); outline-offset: 2px; }
-.cell .up { position: absolute; top: 1px; right: 3px; font: 11px var(--mono); }
+.cell .up { position: absolute; top: 1px; right: 3px; font: 11px var(--mono); font-style: normal; text-shadow: 0 0 3px #000; }
+/* Kennzeichen einer Verbesserung: Schwert = mehr Angriff, Schild = mehr Verteidigung */
+.up-ic { width: 10px; height: 10px; vertical-align: -1px; margin-left: 1px; filter: drop-shadow(0 0 1px #000); }
+.cell .up-ic { width: 12px; height: 12px; vertical-align: -2px; }
+i.up { font-style: normal; white-space: nowrap; }
+.tt-impact { margin-top: 4px; }
 .inv-detail {
   min-height: 150px; padding: 8px 10px; font-size: 13px;
   background: rgba(8, 10, 24, .9); border: 1px solid #5a5a70; border-radius: 3px;
@@ -674,7 +679,7 @@ table.hall tr.sel { background: rgba(255, 209, 0, .09); outline: 1px solid var(-
 
 /* ---------------------------------------------------------------- Charakterfenster: Ausrüstung & Werte */
 .overlay-box.wide:has(.inv3) { width: min(1040px, 100%); }
-.inv3 { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(200px, 1fr) 236px; gap: 18px; flex-wrap: nowrap; }
+.inv3 { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(200px, 1fr) minmax(236px, max-content); gap: 18px; flex-wrap: nowrap; }
 .inv3 .inv-col { min-width: 0; }
 .statlist { width: 100%; min-width: 0; font-size: 13px; }
 .statlist td { padding: 2px 6px 2px 0; }
@@ -1447,4 +1452,69 @@ h2.acc::after { content: ''; display: block; width: 48px; height: 2px; margin: 6
 @media (prefers-reduced-motion: reduce) {
   .ab.glow, .kbtn.rec, .sch-pips i.new, .uf-cast-fill, .map-wrap.shake { animation: none; }
   .map-banner.show, .map-loot.show, .map-qbanner.show { animation-name: achv; }
+}
+
+/* ---------------------------------------------------------------- Handy (Hochformat bis 700 px Breite, Querformat bis 500 px Höhe)
+   Der PC bleibt der Maßstab; hier nur, was auf kleinen Bildschirmen fehlt oder stört.
+   Die Karte bleibt lesbar groß und folgt dem Helden (render.js fitMap/followCam setzt .cam). */
+.map-wrap.cam { justify-content: flex-start; align-items: flex-start; }
+.map-wrap.cam #map { flex: none; transition: transform .12s ease-out; }
+@media (max-width: 700px), (max-height: 500px) {
+  /* Ohne Tastatur keine Tastenhilfen (Knöpfe, Fußzeilen, Tooltip-Hinweise) */
+  body.touch .keyhelp, body.touch .btn kbd, body.touch .ab-key, body.touch .tip-foot > span, body.touch .tt-cx,
+  body.touch .wiz-help, body.touch #menu-help { display: none; }
+  .dpad { grid-template-columns: repeat(3, 40px); gap: 3px; right: 6px; bottom: 6px; opacity: .6; }
+  .dpad button { width: 40px; height: 40px; }
+  /* Aktionsleiste: alle Knöpfe in einem Fluss statt fester Reihen */
+  .actionbar { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px; }
+  .ab-row { display: contents; }
+  .ab, .ab-hot .ab, .ab.icon-btn { width: 38px; height: 38px; }
+  .ab.util { min-width: 38px; padding: 0; }
+  .ab .icon { width: 20px; height: 20px; }
+  .ab-gap, .ab-gap.small { display: none; }
+  /* Kartenhinweise oben statt unten (unten liegt das Steuerkreuz), nie breiter als die Karte */
+  body.touch .map-tip:not(.intro) { top: 40px; bottom: auto; max-width: calc(100% - 12px); }
+  .map-tip.intro { width: calc(100% - 12px); padding: 10px 12px; }
+  .map-tip { z-index: 7; }
+  /* Seitenleiste: Minikarte, „In Sicht“ und „Diese Ebene“ wieder zeigen – auf dem Handy ist die Karte nur ein Ausschnitt */
+  .game-layout:not(.wide3) .game-side .minimap-frame { display: flex; }
+  .game-layout:not(.wide3) .sight-list { display: flex; }
+  .game-layout:not(.wide3) .floor-info { display: block; }
+  .game-layout:not(.wide3) .loot-frame:not(:has(#hint-frame:not([style*="none"]))) { display: block; }
+  .game-side .minimap-frame #minimap { width: 100%; height: auto; max-height: none; }
+  .overlay { padding: 2px; }
+  .overlay-box { padding: 10px 10px; max-height: calc(var(--app-h) - 4px); }
+  .overlay-box.charwin, .overlay-box.svcwin, .overlay-box.setwin { height: calc(var(--app-h) - 4px); }
+  .tooltip, #tooltip { max-width: calc(100vw - 16px); }
+  /* Charakterfenster: Taschen zuerst (meistgenutzt), dann Angelegtes, dann Werte – alles scrollt gemeinsam */
+  .charwin .inv3 > .inv-col:last-child { order: -1; }
+  .charwin .inv3 { height: auto !important; }
+  .charwin .inv3 .bag { grid-template-columns: repeat(auto-fill, 48px); width: auto; }
+}
+/* Hochformat: Karte oben, darunter die Fenster als waagrechter Streifen zum Wischen */
+@media (max-width: 700px) {
+  .game-side { max-height: 34vh; scroll-snap-type: x proximity; scrollbar-width: thin; }
+  .game-side > .frame { scroll-snap-align: start; }
+  .game-side > .log-frame { flex-basis: 250px; }
+  .game-side > .loot-frame { flex-basis: 220px; }
+  /* Liste + Detailfeld (Händler, Kompendium, Handbuch …) untereinander: beide scrollen in sich, die Liste bekommt etwas mehr */
+  .overlay-box.svcwin, .overlay-box.svcwin.cxwin, .overlay-box.setwin, .overlay-box.setwin.narrow { height: calc(var(--app-h) - 4px); }
+  .overlay-box.svcwin > .inv { grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr); gap: 8px; }
+}
+/* Querformat: Seitenleiste rechts scrollt senkrecht, das Log behält eine Mindesthöhe */
+@media (max-height: 500px) and (min-width: 701px) {
+  .game-layout { grid-template-columns: minmax(0, 1fr) 210px; }
+  .game-side { overflow-y: auto; scrollbar-width: thin; }
+  .game-side > .log-frame { flex: none; min-height: 150px; height: 150px; }
+  .game-side > .loot-frame { flex: none; }
+  .topbar { font-size: 12px; gap: 0 10px; }
+  .topbar .zone { font-size: 15px; }
+  /* Fenster: Kopf flacher, damit für Listen mehr Höhe bleibt */
+  .overlay-box h2 { font-size: 19px; margin: 0 0 4px; }
+  .cx-tabs { font-size: 15px; margin-bottom: 6px; }
+  /* Assistent: die ganze Seite scrollt, die Knöpfe Zurück/Weiter bleiben unten stehen */
+  #screen-class { overflow-y: auto; justify-content: flex-start; }
+  #screen-class > * { flex-shrink: 0; }
+  #screen-class .wiz-detail { overflow: visible; max-height: none; }
+  #screen-class .wiz-nav { position: sticky; bottom: 0; z-index: 2; background: var(--bg); padding: 4px 0; }
 }

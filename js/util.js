@@ -2,7 +2,7 @@
 // Kleine Helfer: Seeded RNG, Geometrie, Escaping.
 
 // Spielversion (Hauptmenü → Über das Spiel; CHANGELOG.md) – bei einer neuen Fassung auch CACHE in sw.js erhöhen
-const GAME_VERSION = '1.0.2', GAME_DATE = '2026-12-06';
+const GAME_VERSION = '1.0.3', GAME_DATE = '2026-12-21';
 
 // Dev-Modus (siehe dev.js): hier definiert, weil schon Meta, Kompendium & Co. beim Laden darauf prüfen.
 // on: Dev-Modus aktiv (nichts wird gespeichert; Einstieg: Strg+Shift+D im Hauptmenü) · god: unverwundbar

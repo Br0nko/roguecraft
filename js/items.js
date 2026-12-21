@@ -584,8 +584,50 @@ function displacedBy(p, item, at) {
   return out.filter(s => p.equip[s] && p.equip[s] !== item);
 }
 
-// Gewinn durch das Anlegen auf at (abzüglich allem, was dafür weichen muss)
+// Gewinn durch das Anlegen auf at (abzüglich allem, was dafür weichen muss) – grobe Bewertung (Mess-Bot, Sortierung)
 const upgradeGain = (p, item, at) => itemScore(item, at) - displacedBy(p, item, at).reduce((sum, s) => sum + itemScore(p.equip[s], s), 0);
+
+// ---------------------------------------------------------------- Echte Bewertung (Kennzeichen ▲ mit Schwert/Schild)
+// Angriff und Verteidigung des Helden mit seinen tatsächlichen Werten: Fähigkeiten mit Stufe, Talenten, Spezialisierung und
+// Gestalt (ABILITY_LIVE), Krit/Tempo nach den weichen Grenzen, Krit-Schaden, Vielseitigkeit, Rüstung (Tiefe), Ausweichen, Heilung.
+// Ein Gegenstand wird dafür probehalber angelegt (tryEquip). Nicht eingerechnet: legendäre Wirkungen, Set-Boni, Ressource.
+const POWER_SKIP = new Set(['mend', 'wrath', 'lifetap']);   // Werte des Begleittiers bzw. Kosten, kein eigener Schaden
+const HEAL_RE = /Heilt|heilt|absorbiert/;
+function heroPower(p) {
+  let dmg = (p.atk[0] + p.atk[1]) / 2, heal = 0;   // automatischer Angriff
+  for (const id of abilityList(p)) {
+    const A = ABILITIES[id], f = ABILITY_LIVE[id];
+    if (!A || !f || POWER_SKIP.has(id)) continue;
+    let live = null;
+    try { live = f(p); } catch { live = null; }
+    const v = live && live[1];
+    if (!v || v.lo === undefined) continue;
+    const avg = (v.lo + v.hi) / 2;
+    if (A.target === 'enemy') dmg += avg;
+    else if (HEAL_RE.test(A.desc)) heal += avg;
+    else if (/Schaden/.test(A.desc)) dmg += avg;
+  }
+  const vers = p.vers || 0;
+  const off = dmg * (1 + effCrit(rawCrit(p)) * (critFactor(p, {}, null) - 1)) * (1 + effHaste(p)) * (1 + vers);
+  const mit = (1 - armorReduction(p.armor || 0)) * (1 - effDodge(p)) * (1 - vers / 2);
+  const def = (p.maxHp + 0.5 * heal * (1 + vers) + 5 * (p.hpRegen || 0)) / Math.max(0.05, mit);
+  return { off, def };
+}
+// Gewichtung Angriff : Verteidigung je Rolle (Schutz-Spezialisierungen leben stärker von der Verteidigung)
+const TANK_SPECS = new Set(['prot', 'protpal', 'guardian']);
+const powerWeight = p => (TANK_SPECS.has(p.spec) ? 0.4 : 0.6);
+const GEAR_EPS = 0.001;   // unter 0,1% zählt nicht als Veränderung
+
+// Veränderung (Anteil, 0,05 = +5%) von Angriff und Verteidigung, wenn item auf at angelegt würde; score: gewichtet
+function gearImpact(p, item, at) {
+  const a = heroPower(p), b = tryEquip(p, item, at, () => heroPower(p));
+  const off = a.off > 0 ? b.off / a.off - 1 : 0, def = a.def > 0 ? b.def / a.def - 1 : 0, w = powerWeight(p);
+  return { off, def, score: w * off + (1 - w) * def };
+}
+// Zwischenspeicher: gilt, solange sich am Helden nichts Wertrelevantes ändert
+let gearMemo = { key: '', map: new Map() };
+const gearStateKey = p => [p.level, p.spec, RUN.depth, p.atk.join(), p.spell, p.armor, p.maxHp, p.crit, p.dodge, p.haste, p.vers,
+  Object.values(p.talents || {}).join(), (p.effects || []).map(f => f.id).join(), SLOT_ORDER.map(s => (p.equip[s] ? p.equip[s].uid : 0)).join()].join('|');
 
 // Bester Platz für einen Gegenstand (Einhandwaffen bei Beidhändern: Haupt- oder Schildhand)
 function bestSlot(p, item) {
@@ -593,17 +635,46 @@ function bestSlot(p, item) {
   if (slots.length > 1 && !p.equip.weapon) return 'weapon';
   // Legendäre und Set-Waffen wirken nur in der Haupthand – dorthin, nicht in die Schildhand
   if (slots.includes('weapon') && item.slot === 'weapon' && (item.legend || item.set)) return 'weapon';
-  return slots.reduce((a, b) => (upgradeGain(p, item, b) > upgradeGain(p, item, a) ? b : a));
+  if (slots.length < 2) return slots[0];
+  return slots.reduce((a, b) => (gearImpact(p, item, b).score > gearImpact(p, item, a).score ? b : a));
 }
 
-// Verbesserung (▲)? Nie, wenn dafür die Waffe weichen müsste und der Waffenplatz leer bliebe (z. B. Schild statt Zweihänder)
-const isUpgrade = item => {
-  const p = RUN.player;
-  if (wornSlot(p, item)) return false;
-  const at = bestSlot(p, item);
-  if (at !== 'weapon' && displacedBy(p, item, at).includes('weapon')) return false;
-  return upgradeGain(p, item, at) > 0;
-};
+// Urteil über einen Gegenstand: { up, off, def, at } – up: insgesamt besser · off/def: Veränderung von Angriff/Verteidigung.
+// Nie eine Verbesserung, wenn dafür die Waffe weichen müsste und der Waffenplatz leer bliebe (z. B. Schild statt Zweihänder)
+function gearVerdict(item) {
+  const p = RUN.player, key = gearStateKey(p);
+  if (gearMemo.key !== key) gearMemo = { key, map: new Map() };
+  const hit = gearMemo.map.get(item);
+  if (hit) return hit;
+  let v = { up: false, off: 0, def: 0, at: null };
+  if (!wornSlot(p, item)) {
+    const at = bestSlot(p, item), g = gearImpact(p, item, at);
+    const blocked = at !== 'weapon' && displacedBy(p, item, at).includes('weapon');
+    v = { up: !blocked && g.score > GEAR_EPS, off: g.off, def: g.def, at };
+  }
+  gearMemo.map.set(item, v);
+  return v;
+}
+const isUpgrade = item => gearVerdict(item).up;
+
+// Kennzeichen für Taschen, Listen und Händler: ▲ plus Schwert (mehr Angriff) und/oder Schild (mehr Verteidigung)
+const UP_SWORD = '<svg class="up-ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 13L12 4l1-2 1 1-2 1-9 9M5 9l2 2M3 13l-1 1"/></svg>';
+const UP_SHIELD = '<svg class="up-ic" viewBox="0 0 16 16" fill="currentColor" fill-opacity=".35" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M8 1.5l5.5 2v4c0 3.5-2.5 6-5.5 7-3-1-5.5-3.5-5.5-7v-4z"/></svg>';
+function upMark(item) {
+  const v = gearVerdict(item);
+  if (!v.up) return '';
+  const tip = v.off > GEAR_EPS && v.def > GEAR_EPS ? T('Mehr Angriff und Verteidigung') : v.off > GEAR_EPS ? T('Mehr Angriff') : T('Mehr Verteidigung');
+  return `<i class="up" data-tip="${esc(tip)}">▲${v.off > GEAR_EPS ? UP_SWORD : ''}${v.def > GEAR_EPS ? UP_SHIELD : ''}</i>`;
+}
+// Zeile für den Tooltip-Vergleich: „Angriff +3,1% · Verteidigung −0,8%“
+function impactLine(v) {
+  const part = (label, x) => {
+    const pct = fmtNum(Math.abs(x) * 100);
+    return Math.abs(x) <= GEAR_EPS ? `<span class="muted">${label} ±0%</span>`
+      : `<span class="${x > 0 ? 'up' : 'down'}">${label} ${x > 0 ? '▲ +' : '▼ −'}${pct}%</span>`;
+  };
+  return `<div class="tt-impact">${part(T('Angriff'), v.off)} · ${part(T('Verteidigung'), v.def)}</div>`;
+}
 
 // ---------------------------------------------------------------- Truhen
 // Jeder Wurf ergibt Gold, Tränke ODER Ausrüstung (Gewichte in weights) – eine Truhe kann also
@@ -1069,7 +1140,12 @@ function beltSwap(floorItem, oldId) {
 // ---------------------------------------------------------------- Händler
 // Ein Händler kauft Ausrüstung zum Verkaufswert und verkauft Tränke, Ausrüstung und Taschenplatz.
 
-const GEAR_MARKUP = 4, BAG_MAX = 20, POTION_MAX = 5, PRUNK_DEPTH = 7;
+const GEAR_MARKUP = 4, POTION_MAX = 5, PRUNK_DEPTH = 7;
+// Taschenplätze: Vermächtnis („Große Taschen“, bis +6) und Händler (bis zu 4 Erweiterungen à +2) zählen getrennt –
+// der Händler bietet seine Erweiterungen also auch mit vollem Vermächtnis an. Höchstens 12 + 6 + 8 = 26 Plätze.
+const BAG_LEGACY_MAX = 6, BAG_MERCHANT_UPS = 4, BAG_UP_SLOTS = 2;
+const BAG_MAX = BAG_SIZE + BAG_LEGACY_MAX + BAG_MERCHANT_UPS * BAG_UP_SLOTS;
+const bagUpsLeft = p => Math.max(0, BAG_MERCHANT_UPS - (p.bagUpgrades || 0));
 
 const potionPrice = type => (type === 'heal' ? 20 : 16) + RUN.depth * 6;
 const scrollPrice = () => 30 + RUN.depth * 6;
@@ -1093,7 +1169,7 @@ function genStock() {
   for (const id of [...elixirs, 'food']) stock.push({ kind: 'scroll', type: id, price: scrollPrice(), qty: 1 });
   const other = lootConsumables().filter(id => !['might', 'stone', 'haste', 'food'].includes(id));
   if (r.rng.chance(0.6)) stock.push({ kind: 'scroll', type: r.rng.pick(other), price: scrollPrice(), qty: 1 });   // selten und wertvoll
-  if (p.bagSize < BAG_MAX) stock.push({ kind: 'bag', price: 0, qty: 1 });
+  if (bagUpsLeft(p) && p.bagSize < BAG_MAX) stock.push({ kind: 'bag', price: 0, qty: 1 });
   return stock;
 }
 
@@ -1144,12 +1220,12 @@ function buyStock(merchant, idx) {
   if (s.kind === 'potion') addPotion(s.type);
   else if (s.kind === 'scroll') addConsumable(s.type);
   else if (s.kind === 'gear') { p.bag.push(s.item); Codex.findItem(s.item); }
-  else { p.bagSize = Math.min(BAG_MAX, p.bagSize + 2); p.bagUpgrades++; }
+  else { p.bagSize = Math.min(BAG_MAX, p.bagSize + BAG_UP_SLOTS); p.bagUpgrades = (p.bagUpgrades || 0) + 1; }
   // Eckige Klammern nur bei Ausrüstung
   log(T`Ihr kauft ${s.kind === 'gear' ? `[${stockName(s)}]` : stockName(s)} für ${price} Gold.`, 'loot');
   Sound.play('coin');
   if (s.kind === 'potion' && !s.buyback) s.price = Math.round(s.price * POTION_RISE);
-  if (--s.qty <= 0 || (s.kind === 'bag' && p.bagSize >= BAG_MAX)) merchant.stock.splice(idx, 1);
+  if (--s.qty <= 0 || (s.kind === 'bag' && (!bagUpsLeft(p) || p.bagSize >= BAG_MAX))) merchant.stock.splice(idx, 1);
   UI.refresh();
   return true;
 }
@@ -1274,5 +1350,8 @@ function itemTooltip(item, compare = true, resName) {
   h += diffs.length
     ? diffs.map(([k, d]) => `<div class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲ +' : '▼ −'}${statLabel(k, Math.abs(d))}${derivedNote(p, k, d)}</div>`).join('')
     : `<div class="tt-line muted">${T('Keine Veränderung')}</div>`;
+  // Gesamtwirkung mit Euren echten Werten (Fähigkeiten, Talente, Grenzen) – siehe heroPower
+  h += impactLine(gearVerdict(item));
+  if (item.legend || item.set) h += `<div class="tt-line muted"><small>${T('Legendäre Wirkung und Set-Bonus sind darin nicht eingerechnet.')}</small></div>`;
   return h;
 }

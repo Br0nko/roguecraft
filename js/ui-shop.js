@@ -20,14 +20,14 @@ function openShop(merchant) {
   };
   const stockTip = s => (s.kind === 'gear' ? itemTooltip(s.item) : s.kind === 'potion' ? slotTooltip({ kind: 'potion', id: s.type })
     : s.kind === 'scroll' ? slotTooltip({ kind: 'cons', id: s.type })
-    : `<div class="tt-title">${T('Taschenerweiterung')}</div><div class="tt-desc">${T`Vergrößert Eure Taschen dauerhaft um 2 Plätze (jetzt ${p.bagSize}, max. ${BAG_MAX}). Jede weitere Erweiterung wird teurer.`}</div>`);
+    : `<div class="tt-title">${T('Taschenerweiterung')}</div><div class="tt-desc">${T`Vergrößert Eure Taschen dauerhaft um ${BAG_UP_SLOTS} Plätze (jetzt ${p.bagSize}). Beim Händler noch ${bagUpsLeft(p)} von ${BAG_MERCHANT_UPS} Erweiterungen – unabhängig von den Plätzen aus dem Vermächtnis. Jede weitere wird teurer.`}</div>`);
   const buyRows = sel => merchant.stock.map((s, i) => {
     const price = stockPrice(s), afford = p.gold >= price, name = esc(stockName(s));
     const ic = s.kind === 'gear' ? itemIcon(s.item) : iconSvg(s.kind === 'bag' ? 'bag' : s.type);
     const cx = s.kind === 'gear' ? cxKeyOfItem(s.item) : s.kind === 'potion' || s.kind === 'scroll' ? 'stack:' + s.type : '';
     return `<div class="shop-row ${sel === i ? 'sel' : ''}" data-act="r${i}"${cx ? ` data-cx="${cx}"` : ''}>` +
       `<span class="row-ic">${ic}</span><span style="color:${stockColor(s)}">${name}</span>${s.buyback ? ` <small class="muted">${T('Rückkauf')}</small>` : ''}` +
-      `${s.kind === 'potion' ? ` <small class="muted">×${s.qty}</small>` : ''}${s.kind === 'gear' && isUpgrade(s.item) ? ' <i class="up">▲</i>' : ''}` +
+      `${s.kind === 'potion' ? ` <small class="muted">×${s.qty}</small>` : ''}${s.kind === 'gear' ? ' ' + upMark(s.item) : ''}` +
       `<b class="price ${afford ? '' : 'poor'}">${T`${price} Gold`}</b></div>`;
   }).join('') || emptyState(T('Ausverkauft.'));
   const sellRows = sel => bagCells(p).map((c, i) => {
@@ -36,7 +36,7 @@ function openShop(merchant) {
       `<span class="row-ic">${c.item ? itemIcon(c.item) : stackIcon(c.stack)}</span>` +
       // Listen: Namen ohne Klammern (Klammern nur im Fließtext und im Log)
       `<span style="color:${cellColor(c)}">${c.item ? esc(c.item.name) : esc(stackName(c.stack))}</span>` +
-      `${c.stack ? ` <small class="muted">×${n}</small>` : ''}${c.item && isUpgrade(c.item) ? ' <i class="up">▲</i>' : ''}` +
+      `${c.stack ? ` <small class="muted">×${n}</small>` : ''}${c.item ? ' ' + upMark(c.item) : ''}` +
       (c.item && c.item.heirloom ? `<b class="price muted">${T('gebunden')}</b>` : `<b class="price">+${T`${sellValue(c)} Gold`}</b>`) + '</div>';
   }).join('') || emptyState(T('Eure Taschen sind leer.'));
   // Reiter: Waren (kaufen) und Verkaufen (Ausrüstung und einzelne Stücke aus Stapeln) – siehe serviceWindow

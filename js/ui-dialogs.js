@@ -82,7 +82,7 @@ function openArmory(ev, sel = 0) {
     sel = clamp(sel, 0, ev.choices.length - 1);
     const cur = ev.choices[sel];
     const list = ev.choices.map((it, k) => `<div class="shop-row ${k === sel ? 'sel' : ''}" data-act="r${k}" data-cx="${cxKeyOfItem(it)}">` +
-      `<span class="row-ic">${itemIcon(it)}</span><div><span style="color:${RARITIES[it.rarity].color}">${esc(it.name)}</span>${isUpgrade(it) ? ' <i class="up">▲</i>' : ''}</div></div>`).join('');
+      `<span class="row-ic">${itemIcon(it)}</span><div><span style="color:${RARITIES[it.rarity].color}">${esc(it.name)}</span>${upMark(it) ? ' ' + upMark(it) : ''}</div></div>`).join('');
     const restore = keepScroll();
     $('overlay-box').innerHTML = `<h2 class="acc" style="--ac:${E.color}">${esc(E.name)}</h2>` +
       `<p class="small center ev-info">${T('Drei Stücke hängen noch am Ständer. Nehmt eines – die anderen sind festgerostet, sobald Ihr zugreift. Und etwas bewacht sie …')}</p>` +
