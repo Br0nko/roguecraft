@@ -12,6 +12,7 @@ const KEY_NAMES = {
   wait: 'Warten', explore: 'Erkunden', stairs: 'Treppe hinab / zur Treppe', target: 'Ziel wechseln',
   char: 'Charakter: Ausrüstung & Werte', talents: 'Talente', codex: 'Kompendium', help: 'Handbuch (Spielmechanik & Legende)', log: 'Log-Fenster',
   orders: 'Begleiter-Befehl wechseln', quests: 'Questlog', burst: 'Gefährte: Jetzt!',
+  zoomIn: 'Karte vergrößern', zoomOut: 'Karte verkleinern',
 };
 
 // Taste für eine Aktion abfragen (Reiter „Tastenbelegung“); null = keine Abfrage aktiv

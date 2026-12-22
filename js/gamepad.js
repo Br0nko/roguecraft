@@ -4,7 +4,7 @@
 //   Im Spiel: Steuerkreuz/Stick bewegen (8 Richtungen) · A Treppe · B Erkunden · X Warten · Y Charakter · LB/RB Ziel
 //             RT gehalten + A/B/X/Y/LB: Fähigkeiten 1–5 · LT kurz: Heiltrank · LT gehalten + A/B/X: Manatrank, Befehl, Jetzt!
 //             LT gehalten + Steuerkreuz ↑ → ↓ ←: Zusatzleiste 1–4
-//             Start: Spielmenü · Back: Questlog
+//             Start: Spielmenü · Back: Questlog · rechter Stick ↑/↓: Kartenzoom
 //   In Fenstern und Menüs: Richtungen (4) · A bestätigen · B schließen · LB/RB Reiter · X/Y die ersten beiden Zweitaktionen
 //             des Fensters (z. B. Zerstören, Neu würfeln – siehe padAssignXY), sonst ohne Wirkung
 // Gehaltene Richtungen wiederholen sich (PAD_DELAY, dann alle PAD_REPEAT ms); öffnet oder schließt sich ein Fenster,
@@ -198,6 +198,10 @@ const Pad = {
         if (hot) this.key('Digit' + hot[1], { shift: true, key: '!"§$'[hot[1] - 1] }); else this.key(keyCode(a));
       }
       if (!mod && down(PAD_BTN.LB)) this.key(keyCode('target'), { shift: true });
+      // Rechter Stick ↑/↓: Kartenzoom (eine Stufe je Auslenkung, gehalten alle PAD_DELAY ms)
+      const ry = p.axes.length >= 4 ? p.axes[3] : 0, zs = ry < -PAD_DEAD ? 1 : ry > PAD_DEAD ? -1 : 0;
+      if (zs && (zs !== this.zoomDir || now >= this.zoomNext)) { this.zoomNext = now + PAD_DELAY; G.input = 'key'; G.keyDevice = 'pad'; mapZoom(zs); }
+      this.zoomDir = zs;
     } else {
       // Fenster und Menüs
       if (down(PAD_BTN.A)) this.key('Enter');

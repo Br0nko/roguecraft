@@ -1454,6 +1454,14 @@ h2.acc::after { content: ''; display: block; width: 48px; height: 2px; margin: 6
   .map-banner.show, .map-loot.show, .map-qbanner.show { animation-name: achv; }
 }
 
+/* Kartenzoom: + / − oben rechts auf der Karte (render.js zoomButtons) */
+.map-zoom { position: absolute; top: 8px; right: 8px; z-index: 6; display: flex; flex-direction: column; gap: 4px; line-height: 1; }
+.map-zoom button { width: 28px; height: 28px; padding: 0; font: bold 18px/1 var(--mono); color: var(--tip-text); cursor: pointer;
+  background: rgba(20, 15, 8, .8); border: 1px solid var(--edge); border-radius: 5px; opacity: .7; touch-action: manipulation; }
+.map-zoom button:hover { opacity: 1; border-color: var(--border-hi); }
+.map-zoom button.off { opacity: .3; cursor: default; }
+body.touch .map-zoom button { width: 36px; height: 36px; font-size: 20px; }
+
 /* ---------------------------------------------------------------- Handy (Hochformat bis 700 px Breite, Querformat bis 500 px Höhe)
    Der PC bleibt der Maßstab; hier nur, was auf kleinen Bildschirmen fehlt oder stört.
    Die Karte bleibt lesbar groß und folgt dem Helden (render.js fitMap/followCam setzt .cam). */

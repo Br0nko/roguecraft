@@ -59,6 +59,7 @@ const KEY_ACTIONS = {
     UI.info(T`Begleiter: ${T(ORDERS.find(o => o[0] === next)[1])}`);
     UI.refresh(); Save.store();
   },
+  zoomIn: () => mapZoom(1), zoomOut: () => mapZoom(-1),
   burst: () => { if (RUN.ally && RUN.ally.comp && RUN.ally.hp > 0) companionBurst(RUN.ally); else UI.error(T('Kein Gefährte an Eurer Seite.')); },
 };
 
@@ -82,6 +83,9 @@ function gameKey(e) {
   if (mv && ORTHO_KEYS.includes(code)) { e.preventDefault(); heldDirs.add(code); return queueMove(code, e.repeat); }
   if (mv) { e.preventDefault(); return playerMove(mv[0], mv[1]); }
   if (code === 'Numpad5' || e.key === '.') { e.preventDefault(); return playerWait(); }
+  // Kartenzoom auch mit + und − der Hauptreihe (je nach Tastatur verschiedene Tasten, daher über das Zeichen)
+  if (e.key === '+' || e.key === '=') { e.preventDefault(); return mapZoom(1); }
+  if (e.key === '-') { e.preventDefault(); return mapZoom(-1); }
 }
 
 function menuKey(e) {

@@ -13,8 +13,8 @@ const AUTO_SPEEDS = { slow: 90, normal: 45, fast: 15 };   // ms pro Schritt beim
 // stopLoot/stopNpc/stopEvent: automatisches Erkunden hält an, wenn so etwas neu in Sicht kommt
 // sound: Geräusche an/aus · volume: 0–1 · shake: kurzes Wackeln der Karte bei großem Schaden
 const SETTING_FIELDS = ['lang', 'floaters', 'autoSpeed', 'uiScale', 'mapFont', 'colorblind', 'confirm', 'tutorial', 'layout', 'keys',
-  'stopLoot', 'stopNpc', 'stopEvent', 'sound', 'volume', 'shake', 'gamepad'];
-// gamepad: Gamepad-Steuerung an/aus
+  'stopLoot', 'stopNpc', 'stopEvent', 'sound', 'volume', 'shake', 'gamepad', 'mapZoom'];
+// gamepad: Gamepad-Steuerung an/aus · mapZoom: Kartenzoom (render.js mapZoom; 0 = Standard, sonst Vergrößerung gegenüber der ganzen Karte)
 
 const Settings = {
   lang: 'de',
@@ -29,6 +29,7 @@ const Settings = {
   shake: true,
   uiScale: 1,
   mapFont: 'normal',
+  mapZoom: 0,
   colorblind: false,
   confirm: true,
   tutorial: true,
@@ -60,6 +61,7 @@ const KEY_DEFAULTS = {
   log: 'KeyN',      // Log-Fenster („Nachrichten“)
   orders: 'KeyB',   // Befehl der Begleiter weiterschalten (Angreifen → Folgen → Passiv)
   burst: 'KeyR',    // „Jetzt!“: Sonderfähigkeit des Tavernen-Gefährten
+  zoomIn: 'NumpadAdd', zoomOut: 'NumpadSubtract',   // Kartenzoom – dazu fest + und − der Hauptreihe (gameKey)
 };
 // Ausweichtasten, falls eine eigene Belegung schon auf der neuen Standardtaste einer anderen Aktion liegt
 const KEY_FALLBACKS = { quests: 'KeyJ', log: 'KeyP', burst: 'KeyU' };
@@ -78,7 +80,7 @@ function keyLabel(code) {
   if (!code) return '–';
   // Satzzeichen je Tastaturlayout (die Taste sitzt an derselben Stelle, trägt aber ein anderes Zeichen)
   const qwertz = Settings.layout === 'qwertz';
-  const named = { Space: T('Leertaste'), Enter: 'Enter', Tab: 'Tab', Escape: 'Esc', Delete: T('Entf'), Backspace: '⌫', Comma: ',', Period: '.',
+  const named = { Space: T('Leertaste'), Enter: 'Enter', Tab: 'Tab', Escape: 'Esc', Delete: T('Entf'), Backspace: '⌫', Comma: ',', Period: '.', NumpadAdd: 'Num +', NumpadSubtract: 'Num −', NumpadMultiply: 'Num *', NumpadDivide: 'Num /',
     ...(qwertz ? { Backquote: '^', Minus: 'ß', Equal: '´', Slash: '-', BracketLeft: 'Ü', BracketRight: '+', Semicolon: 'Ö', Quote: 'Ä', Backslash: '#', IntlBackslash: '<' }
       : { Backquote: '`', Minus: '-', Equal: '=', Slash: '/', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Backslash: '\\', IntlBackslash: '\\' }) };
   if (named[code]) return named[code];

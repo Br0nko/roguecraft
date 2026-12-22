@@ -247,6 +247,7 @@ function controlsRows() {
       row(T('Erkunden'), pk('explore')) +
       row(T('Begleiter'), `${pk('orders')} ${T('Befehl wechseln')} · ${pk('burst')} ${T('Jetzt!')}`) +
       row(T('Treppe'), pk('stairs')) +
+      row(T('Kartenzoom'), `${T('rechter Stick')} ↑ ${T('vergrößern')} · ↓ ${T('verkleinern')}`) +
       // Fenster: je ein Eintrag
       row(T('Charakter'), pk('char')) +
       row(T('Questlog'), pk('quests')) +
@@ -265,6 +266,7 @@ function controlsRows() {
     row(T('Erkunden'), kb('explore')) +
     row(T('Begleiter'), `${kb('orders')} ${T('Befehl wechseln')} · ${kb('burst')} ${T('Jetzt!')}`) +
     row(T('Treppe'), `${kb('stairs')} · <kbd>&gt;</kbd> · Numpad <kbd>Enter</kbd>`) +
+    row(T('Kartenzoom'), `${kb('zoomIn')} / <kbd>+</kbd> ${T('vergrößern')} · ${kb('zoomOut')} / <kbd>−</kbd> ${T('verkleinern')} · ${T('Mausrad')}`) +
     // Fenster: je ein Eintrag (die Bedienung innerhalb der Fenster steht dort in der Hilfezeile)
     row(T('Charakter'), kb('char')) +
     row(T('Talente'), kb('talents')) +

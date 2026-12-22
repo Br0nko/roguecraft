@@ -24,27 +24,72 @@ function sizeCanvas() {
   if (RUN) RUN.dirty = true;
 }
 
-// Karte so groß wie möglich in ihren Rahmen einpassen (Seitenverhältnis bleibt).
-// Handy-Größe (PHONE_MQ): passt die ganze Karte nur winzig hinein, bleibt sie lesbar groß und eine Kamera folgt dem Helden
-// (followCam). Sichtbar bleiben mindestens CAM_COLS × CAM_ROWS Felder – mehr als der Sichtradius. Am PC greift das nicht.
+// Karte einpassen (Seitenverhältnis bleibt). Standard (Settings.mapZoom 0): am PC die ganze Karte; auf Handy-Größe (PHONE_MQ)
+// bleibt sie lesbar groß (mindestens CAM_COLS × CAM_ROWS Felder sichtbar – mehr als der Sichtradius).
+// Kartenzoom (mapZoom, + / − auf der Karte, Tasten, Mausrad, rechter Stick): Settings.mapZoom = Vergrößerung gegenüber der
+// ganzen Karte (1 = ganze Karte), je Stufe ×ZOOM_STEP – höchstens so weit, dass ZOOM_MIN_COLS × ZOOM_MIN_ROWS Felder sichtbar
+// bleiben (und ZOOM_MAX_FIT, sonst wird die Zeichenfläche zu groß). Ist die Karte größer als ihr Rahmen, folgt eine Kamera dem
+// Helden (followCam).
 const PHONE_MQ = window.matchMedia ? matchMedia('(max-width: 700px), (max-height: 500px)') : { matches: false };
 const CAM_FIT = 0.85, CAM_COLS = 25, CAM_ROWS = 17;
+const ZOOM_STEP = 1.25, ZOOM_MIN_COLS = 21, ZOOM_MIN_ROWS = 13, ZOOM_MAX_FIT = 2.4;
 function fitMap() {
   const wrap = R.cvs && R.cvs.parentElement;
   if (!wrap || !wrap.clientWidth || !wrap.clientHeight) return;
   const w = wrap.clientWidth - 8, h = wrap.clientHeight - 8;
   const whole = Math.max(0.3, Math.min(w / (MAP_W * CELL_W), h / (MAP_H * CELL_H)));
-  const cam = PHONE_MQ.matches ? Math.min(CAM_FIT, w / (CAM_COLS * CELL_W), h / (CAM_ROWS * CELL_H)) : 0;
-  const fit = Math.max(whole, cam);
+  const max = Math.max(whole, Math.min(ZOOM_MAX_FIT, w / (ZOOM_MIN_COLS * CELL_W), h / (ZOOM_MIN_ROWS * CELL_H)));
+  const auto = PHONE_MQ.matches ? Math.min(CAM_FIT, w / (CAM_COLS * CELL_W), h / (CAM_ROWS * CELL_H)) : whole;
+  const fit = clamp(Settings.mapZoom ? whole * Settings.mapZoom : auto, whole, max);
+  R.zoom = { whole, max, fit };
   R.cam = fit > whole + 0.005;
   wrap.classList.toggle('cam', R.cam);
   R.camKey = null;
   if (!R.cam) R.cvs.style.transform = '';
   if (Math.abs(fit - R.fit) >= 0.005) { R.fit = fit; sizeCanvas(); }
   followCam();
+  zoomButtons();
 }
 
-// Kamera (nur Handy): Karte so verschieben, dass der Held möglichst in der Mitte steht – an den Rändern bleibt sie bündig
+// Eine Zoomstufe hinein (dir > 0) oder heraus; gemerkt in den Einstellungen
+function mapZoom(dir) {
+  const z = R.zoom;
+  if (!z) return;
+  const fit = clamp(dir > 0 ? z.fit * ZOOM_STEP : z.fit / ZOOM_STEP, z.whole, z.max);
+  if (Math.abs(fit - z.fit) < 0.005) return UI.info(dir > 0 ? T('Näher geht es nicht.') : T('Die ganze Karte ist zu sehen.'));
+  Settings.mapZoom = fit / z.whole;
+  Settings.save();
+  fitMap();
+}
+
+// Knöpfe + / − auf der Karte (an den Grenzen ausgegraut). Neu gezeichnet mit der Aktionsleiste – so folgen Tooltips
+// Sprache, Tastenbelegung und Gamepad-Modus.
+function zoomButtons() {
+  const box = $('map-zoom'), z = R.zoom;
+  if (!box || !z) return;
+  const tip = (t, a) => esc(`<div class="tt-title">${t}</div><div class="tt-line muted">${[keyOf(a), Pad.on ? '' : T('Mausrad')].filter(Boolean).join(' · ')}</div>`);
+  const btn = (d, ch, t, a, off) => `<button data-zoom="${d}" class="${off ? 'off' : ''}" aria-label="${t}" data-tip="${tip(t, a)}">${ch}</button>`;
+  const html = btn(1, '+', T('Karte vergrößern'), 'zoomIn', z.fit >= z.max - 0.005) + btn(-1, '−', T('Karte verkleinern'), 'zoomOut', z.fit <= z.whole + 0.005);
+  if (box.zoomHtml !== html) { box.zoomHtml = html; box.innerHTML = html; }
+}
+function initZoomButtons() {
+  const box = document.createElement('div');
+  box.id = 'map-zoom'; box.className = 'map-zoom';
+  box.addEventListener('click', e => { const b = e.target.closest('[data-zoom]'); if (b) { e.stopPropagation(); mapZoom(Number(b.dataset.zoom)); } });
+  R.cvs.parentElement.appendChild(box);
+  // Mausrad über der Karte: eine Stufe je Raste (kurz gesperrt, sonst springt ein Touchpad durch alle Stufen)
+  let wheelAt = 0;
+  R.cvs.parentElement.addEventListener('wheel', e => {
+    if (e.ctrlKey || !RUN || G.overlay) return;   // Strg+Rad bleibt der Browser-Zoom
+    e.preventDefault();
+    const now = performance.now();
+    if (now - wheelAt < 140 || !e.deltaY) return;
+    wheelAt = now;
+    mapZoom(e.deltaY < 0 ? 1 : -1);
+  }, { passive: false });
+}
+
+// Kamera (Karte größer als ihr Rahmen): Karte so verschieben, dass der Held möglichst in der Mitte steht – an den Rändern bleibt sie bündig
 function followCam() {
   if (!R.cam || !RUN) return;
   const p = RUN.player, wrap = R.cvs.parentElement, key = `${p.x},${p.y},${R.fit},${wrap.clientWidth},${wrap.clientHeight}`;
@@ -73,6 +118,7 @@ function initRenderer() {
   R.octx = R.off.getContext('2d');
   sizeCanvas();
   new ResizeObserver(() => fitMap()).observe(R.cvs.parentElement);
+  initZoomButtons();
   R.mini = $('minimap');
   R.mini.width = MAP_W * MINI; R.mini.height = MAP_H * MINI;
   R.mctx = R.mini.getContext('2d');
@@ -613,6 +659,7 @@ function slotButtonHtml(s, key, attr) {
 }
 
 function renderActionBar() {
+  zoomButtons();
   const p = RUN.player;
   // Knöpfe mit Symbol; Name und Taste stehen im Tooltip
   const util = (cmd, key, name, extra = '', cls = '', desc = '') =>

@@ -6,7 +6,7 @@
 // Beim Installieren wird alles vorab geladen, was index.html einbindet – so ist das Spiel schon nach dem ersten Besuch
 // vollständig offline spielbar (nicht erst, wenn jede Datei einmal abgerufen wurde).
 
-const CACHE = 'roguecraft-v6';   // bei einer neuen Spielversion erhöhen (räumt alte Zwischenspeicher weg)
+const CACHE = 'roguecraft-v7';   // bei einer neuen Spielversion erhöhen (räumt alte Zwischenspeicher weg)
 
 async function precache() {
   const c = await caches.open(CACHE);
